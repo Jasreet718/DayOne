@@ -1,0 +1,59 @@
+,importance
+lat,0.3944262693828103
+servyr,0.24076929737094632
+month1_May,0.21366548772237792
+lon,0.15113894552386545
+premise_Rest Area,0.0
+premise_Industrial/Manufacturing,0.0
+premise_Lake/Waterway/Beach,0.0
+premise_Medical Facility,0.0
+premise_Motor Vehicle,0.0
+premise_Other,0.0
+premise_Outdoor Area Public/Private,0.0
+premise_Park,0.0
+premise_Parking (Business),0.0
+premise_Parking Lot (All Others),0.0
+premise_Parking Lot (Apartment),0.0
+premise_Parking Lot (Park),0.0
+premise_Restaurant/Food Service/TABC Location,0.0
+division_SOUTHEAST,0.0
+premise_Hotel/Motel/ETC,0.0
+premise_Single Family Residence - Occupied,0.0
+premise_Single Family Residence - Vacant,0.0
+premise_Specialty Store (In a Specific Item),0.0
+premise_Storage Facility,0.0
+premise_Trails,0.0
+division_CENTRAL,0.0
+division_NORTH CENTRAL,0.0
+division_NORTHEAST,0.0
+division_NORTHWEST,0.0
+division_SOUTH CENTRAL,0.0
+premise_Retail Store,0.0
+premise_Government Facility,0.0
+"premise_Highway, Street, Alley ETC",0.0
+premise_Apartment Residence,0.0
+month1_August,0.0
+month1_December,0.0
+month1_February,0.0
+month1_January,0.0
+month1_July,0.0
+month1_June,0.0
+month1_March,0.0
+month1_November,0.0
+month1_October,0.0
+month1_September,0.0
+premise_Apartment Parking Lot,0.0
+premise_Bar/NightClub/DanceHall ETC.,0.0
+premise_Gas or Service Station,0.0
+premise_Business Office,0.0
+premise_Church/Synagogue/Temple/Mosque,0.0
+premise_City Park/Rec/Tennis/Golf/Trail,0.0
+premise_Commercial Property Occupied/Vacant,0.0
+premise_Condominium/Townhome Parking,0.0
+premise_Condominium/Townhome Residence,0.0
+premise_Construction Site,0.0
+premise_Convenience Store,0.0
+premise_Dock/Wharf/Freight/Modal Terminal,0.0
+premise_Field/Woods,0.0
+premise_Gambling Facility/Casino/Race Track,0.0
+division_SOUTHWEST,0.0
