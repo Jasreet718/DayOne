@@ -11,7 +11,13 @@ import pandas as pd
 import altair as alt
 # components.html drops a whole HTML page (week 10's folium map) into the app.
 import streamlit.components.v1 as components
+import sys
 from pathlib import Path
+
+# `streamlit run src/app.py` puts src/ on the import path, not the repo root, so
+# "from src.casemap import ..." would fail. This adds the repo root (handout section 3).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.casemap import build_map, WAPO, CITY   # week 10's map builder, imported not copied
 
 AMBER, SLATE, RED = "#E3A13B", "#5B6B82", "#E5534B"
 
@@ -36,6 +42,21 @@ st.markdown("""
 def load_series() -> pd.DataFrame:
     """Week 9's series: year, reported, cleared, clearance."""
     return pd.read_csv("reports/dallas_series.csv")
+
+
+@st.cache_data
+def load_points() -> pd.DataFrame:
+    """Week 10's map points: source, year, lat, lon, unsolved. Written by src.casemap."""
+    return pd.read_csv("reports/map_points.csv")
+
+
+# Building 1,500 dots takes a second, so remember each map by its (source, years) choice.
+@st.cache_data
+def map_html(source: str, y0: int, y1: int) -> str:
+    """The folium map for one source and year range, as a full HTML page."""
+    pts = load_points()
+    shown = pts[(pts.source == source) & pts.year.between(y0, y1)]
+    return build_map(shown, f"{source} &middot; showing {y0}&ndash;{y1}").get_root().render()
 
 
 @st.cache_data
@@ -152,13 +173,30 @@ with tab_series:
         st.altair_chart(bars, width="stretch")
 
 with tab_map:
-    with st.container(border=True):
-        panel_title("Where cases went unsolved, 2007–2017",
-                    "1,567 Dallas homicides · orange = open / no arrest · Washington Post")
-        # Read week 10's map file as text and embed it. Nothing about the map is rebuilt here.
-        html = Path("reports/dallas_map.html").read_text(encoding="utf-8")
-        components.html(html, height=620, scrolling=False)
-    st.caption("The map covers the Washington Post's 2007–2017 file and does not follow the year filter.")
+    pts = load_points()
+    # Two sources cover different years, so the visitor picks one. required=True means
+    # one is always selected (clicking the active one again won't clear it).
+    source = st.segmented_control("Source", [WAPO, CITY], default=WAPO, required=True)
+    # The sidebar's year range filters the dots, like every other panel.
+    shown = pts[(pts.source == source) & pts.year.between(*years)]
+
+    if shown.empty:
+        st.info(f"No cases from {source} in {years[0]}–{years[1]}. "
+                "Move the sidebar's year range into the years this source covers.")
+    else:
+        # Three numbers for exactly the dots on the map.
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Cases on the map", f"{len(shown):,}", border=True)
+        m2.metric("Open / no arrest", f"{int(shown.unsolved.sum()):,}", border=True)
+        m3.metric("Share unsolved", f"{shown.unsolved.mean():.0%}", border=True)
+        with st.container(border=True):
+            # The range actually covered, which can be narrower than the sidebar's.
+            y0, y1 = int(shown.year.min()), int(shown.year.max())
+            panel_title(f"Where cases went unsolved, {y0}–{y1}",
+                        "Orange = open / no arrest · green = closed · switch the background top-right")
+            components.html(map_html(source, *years), height=620, scrolling=False)
+    st.caption("Unsolved: the Post's 'Open/No arrest', or the city's 'Open' or 'Suspended' status. "
+               "The two sources count cases differently; see week 11's audit.")
 
 with tab_whatif:
     left, right = st.columns([2, 1])
