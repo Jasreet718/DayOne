@@ -1,22 +1,27 @@
 # .streamlit/config.toml — the dashboard's look. Streamlit reads this automatically
 # when you run `streamlit run src/app.py` from the repo root. No code needed.
-# Theme: a case file — dark ink, typewriter headings, amber evidence tags, red stamps.
 
 [theme]
 base = "dark"
-primaryColor = "#E3A13B"              # amber: sliders, buttons, the chart line
-backgroundColor = "#11151C"           # ink
-secondaryBackgroundColor = "#1B222D"  # cards, tabs, slider track
-textColor = "#E9E4D8"                 # paper
-borderColor = "#2C3644"
-redColor = "#D9534F"                  # the UNSOLVED stamp
-baseRadius = "small"
+primaryColor = "#E3A13B"              # amber: sliders, buttons, highlights
+backgroundColor = "#0E1117"           # page
+secondaryBackgroundColor = "#161B24"  # sidebar, cards, inputs
+textColor = "#E6E8EB"
+borderColor = "#262D3A"
+redColor = "#E5534B"
+greenColor = "#3FB68B"
+baseRadius = "medium"
 showWidgetBorder = true
+showSidebarBorder = true
 
-# Google Fonts, loaded by name:url. Special Elite is a typewriter face.
-font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap"
-headingFont = "Special Elite:https://fonts.googleapis.com/css2?family=Special+Elite&display=swap"
+# Google Fonts, loaded by name:url.
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
 codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&display=swap"
+headingFontWeights = [600, 600, 600, 500, 500, 500]
 
-# Chart colours, in order: amber, teal, paper-grey, red.
-chartCategoricalColors = ["#E3A13B", "#4FB3A9", "#9AA3AF", "#D9534F"]
+# Chart colours, in order: amber, slate, teal, red.
+chartCategoricalColors = ["#E3A13B", "#5B6B82", "#3FB68B", "#E5534B"]
+
+[client]
+toolbarMode = "minimal"   # hides the developer menu so it reads as a product
