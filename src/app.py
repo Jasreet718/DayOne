@@ -18,6 +18,7 @@ import pandas as pd
 import streamlit as st
 
 from src.clearance import change_pts, load_series, pooled_rate, swings, whatif_extra, window
+from src.build_site import build as build_website
 
 HERE = Path(__file__).parent
 # Chart colours. They match the theme in .streamlit/config.toml.
@@ -40,6 +41,13 @@ st.markdown(f"<style>{(HERE / 'app.css').read_text(encoding='utf-8')}</style>",
 def series() -> pd.DataFrame:
     """Week 9's series, with clearance_pct and unsolved added (src/clearance.py)."""
     return load_series()
+
+
+@st.cache_resource
+def website() -> Path:
+    """Build the HTML website into src/static/site/ once per server start, so the
+    "Website version" button always works, on a laptop or on the Linode server."""
+    return build_website()
 
 
 @st.cache_data
@@ -111,6 +119,7 @@ CAVEATS = [
 ]
 
 
+website()
 s = series()
 lo, hi = int(s.year.min()), int(s.year.max())
 early, late = pooled_rate(s, *EARLY), pooled_rate(s, LATE_FROM, hi)
@@ -148,6 +157,8 @@ with st.container(key="hero"):
         # The app's name, styled as the brand in the top bar (app.css: .st-key-nav h1).
         st.title("The Dallas Clearance Project", anchor=False, width="content")
         st.space("stretch")
+        # The static website (python -m src.build_site) is served by this same app from src/static/.
+        st.link_button("Website version", "app/static/site/index.html", key="website")
         # Open data, literally (slide 12 stretch): hand the visitor the exact CSV.
         st.download_button("Download series (CSV) →", s.to_csv(index=False), "dallas_series.csv",
                            "text/csv", key="download")

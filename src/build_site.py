@@ -1,7 +1,8 @@
 # src/build_site.py — the public website (Option C).
 # Like the dashboard, it computes nothing new: every number is read from a file in reports/.
-# Run from the repo root:  python -m src.build_site   -> writes site/
-# Then open site/index.html, or serve it:  python -m http.server -d site 8000
+# Run from the repo root:  python -m src.build_site   -> writes src/static/site/
+# Streamlit then hosts it next to the dashboard (enableStaticServing in .streamlit/config.toml):
+#   streamlit run src/app.py   -> http://localhost:8501/app/static/site/index.html
 #
 # The page is rendered here with the full range's numbers. assets/site.js then draws the
 # charts and redraws everything when the year filter or the What-If dial moves.
@@ -17,7 +18,9 @@ from markupsafe import Markup
 
 REPORTS = Path("reports")
 WEB = Path(__file__).parent / "web"
-OUT = Path("site")
+OUT = Path("src/static/site")
+# From /app/static/site/ three levels up is the Streamlit app's root: the dashboard.
+DASHBOARD_URL = "../../../"
 
 EARLY = (1965, 1974)      # "then" in the headline
 LATE_FROM = 2014          # "now" in the headline
@@ -82,6 +85,7 @@ def context() -> dict:
         "importances": [(name, v, v / imp.max()) for name, v in imp.items()],
         "scores": load_scores(),
         # The year filter, charts and What-If redraw in the browser from these rows (assets/site.js).
+        "dashboard_url": DASHBOARD_URL,
         "series_json": Markup(json.dumps(
             s[["year", "reported", "cleared"]].to_dict(orient="records"))),
     }
