@@ -1,47 +1,61 @@
 # src/app.py — Week 14: Operation Localhost
-# The dashboard. It computes nothing new: every panel reads a file an earlier week produced.
+# The dashboard. It computes nothing new: every panel reads a file an earlier week produced,
+# and the arithmetic it shows lives in src/clearance.py (tested in tests/test_clearance.py).
 # Run from the repo root:  streamlit run src/app.py   -> opens http://localhost:8501
-# The look (colours, fonts) lives in .streamlit/config.toml, not in this file.
+# The look lives in .streamlit/config.toml (theme) and src/app.css (layout), not in this file.
+# The skyline photo is served from src/static/ (enableStaticServing in config.toml).
 #
 # Needs only reports/ (committed), so it runs on a fresh clone without data/ or case.db.
 
-import streamlit as st
-import pandas as pd
-# altair draws the custom charts. It comes with streamlit — nothing extra to install.
-import altair as alt
-# components.html drops a whole HTML page (week 10's folium map) into the app.
-import streamlit.components.v1 as components
+import sys
 from pathlib import Path
 
-AMBER, SLATE, RED = "#E3A13B", "#5B6B82", "#E5534B"
+# Run from the repo root, `src` must be importable (week 14 supplement, section 3).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+from src.clearance import change_pts, load_series, pooled_rate, swings, whatif_extra, window
+
+HERE = Path(__file__).parent
+# Chart colours. They match the theme in .streamlit/config.toml.
+INDIGO, REPORTED, AMBER, AMBER_TEXT, SOFT, LINE = (
+    "#5145E5", "#AEB6D3", "#F5A524", "#9A5B00", "#4B5671", "#E6E9F2")
+EARLY = (1965, 1974)      # "then" in the headline
+LATE_FROM = 2014          # "now": the years the city's own feed covers
+FLAG_YEAR = 2017          # week 10's suspicious year
 
 # Browser tab title and full-width layout. This must be the first st. call.
-st.set_page_config(page_title="The Dallas Clearance Project", layout="wide")
-
-# A little CSS for the dashboard feel: tighter top padding, small uppercase card labels.
-st.markdown("""
-<style>
-.block-container {padding-top: 2rem;}
-[data-testid="stMetricLabel"] p {text-transform: uppercase; letter-spacing: .06em;
-                                 font-size: .75rem; color: #9AA3AF;}
-.panel-title {font-weight: 600; font-size: 1rem; margin: 0;}
-.panel-sub {color: #9AA3AF; font-size: .8rem; margin: 0 0 .5rem 0;}
-</style>
-""", unsafe_allow_html=True)
+st.set_page_config(page_title="The Dallas Clearance Project", layout="wide",
+                   initial_sidebar_state="collapsed")
+st.markdown(f"<style>{(HERE / 'app.css').read_text(encoding='utf-8')}</style>",
+            unsafe_allow_html=True)
 
 
 # Streamlit reruns this whole script every time a slider moves. @st.cache_data
 # remembers what the function returned, so each file is read once, not on every move.
 @st.cache_data
-def load_series() -> pd.DataFrame:
-    """Week 9's series: year, reported, cleared, clearance."""
-    return pd.read_csv("reports/dallas_series.csv")
+def series() -> pd.DataFrame:
+    """Week 9's series, with clearance_pct and unsolved added (src/clearance.py)."""
+    return load_series()
 
 
 @st.cache_data
-def load_importances() -> pd.Series:
+def importances() -> pd.Series:
     """Week 13's tree importances, feature name -> importance."""
     return pd.read_csv("reports/feature_importances.csv", index_col=0).squeeze()
+
+
+def styled(chart: alt.Chart, height: int = 300) -> alt.Chart:
+    """One look for every chart: Inter, soft axis labels, light grid, no frame."""
+    return (chart.properties(height=height)
+            .configure(font="Inter")
+            .configure_axis(labelColor=SOFT, titleColor=SOFT, gridColor=LINE, domainColor=LINE,
+                            tickColor=LINE, labelFontSize=12, titleFontSize=12)
+            .configure_legend(labelColor=SOFT, orient="top", title=None, labelFontSize=12)
+            .configure_view(stroke=None))
 
 
 def panel_title(title: str, sub: str) -> None:
@@ -50,150 +64,287 @@ def panel_title(title: str, sub: str) -> None:
                 unsafe_allow_html=True)
 
 
-s = load_series()
+def section_head(eyebrow: str, title: str, text: str) -> None:
+    """The indigo eyebrow, big heading and grey paragraph that open each tab."""
+    st.markdown(f'<div class="section-head"><p class="eyebrow-dark">{eyebrow}</p><h2>{title}</h2>'
+                + (f"<p>{text}</p>" if text else "") + "</div>", unsafe_allow_html=True)
+
+
+# The Sources & Method tab's content. Words only; every number in it was printed by a script.
+SOURCES = [
+    {"title": "UCR homicide and clearance data (UCR65_25)",
+     "publisher": "Murder Accountability Project, from FBI Uniform Crime Reporting",
+     "url": "https://www.murderdata.org", "link": "murderdata.org",
+     "used": ["Hero and numbers", "Series", "What-If"],
+     "rows": [("Coverage", "Dallas, 1965–2025. 2025 is a partial year."),
+              ("What we take", "Homicides reported and cleared per year: 14,157 reported, 10,030 cleared."),
+              ("Definition", "Cleared = FBI definition: arrest or exceptional means."),
+              ("Accessed", "11 November 2026"),
+              ("Project file", "<code>reports/dallas_series.csv</code>")]},
+    {"title": "Unsolved Homicide Database", "publisher": "The Washington Post, 2018",
+     "url": "https://github.com/washingtonpost/data-homicides", "link": "github.com/washingtonpost",
+     "used": ["Map"],
+     "rows": [("Coverage", "Dallas, 2007–2017: 1,567 homicides with location and case outcome."),
+              ("What we take", "Coordinates and disposition. Orange dots on the map are cases still open with no arrest."),
+              ("Privacy", "Victim names are dropped when the file is loaded. Aggregate analysis only."),
+              ("License", "CC BY-NC-SA 4.0"),
+              ("Project file", "<code>data/wapo_dallas.csv</code>")]},
+    {"title": "Police Incidents (resource qv6i-rri7)", "publisher": "City of Dallas OpenData",
+     "url": "https://www.dallasopendata.com/resource/qv6i-rri7.json", "link": "dallasopendata.com",
+     "used": ["Model"],
+     "rows": [("Coverage", "June 2014 to present: 1,118 murders after dropping 15 with no coordinates."),
+              ("Definition", "Murder = <code>offincident</code> contains MURDER or equals HOMICIDE. "
+                             "Unsolved = status is Open or Suspended."),
+              ("What we take", "Service year, month, premise type, police division, latitude and longitude."),
+              ("Fetched", "11 November 2026"),
+              ("Project file", "<code>data/case.db</code>")]},
+]
+CAVEATS = [
+    ("2017 does not add up", "Clearance jumps 30 points in 2017 and falls 40 in 2018. That is "
+     "consistent with a reporting change, not a policing change."),
+    ("Three sources, three time spans", "The series runs 1965–2025, the map 2007–2017 and the "
+     "model 2014 onward. Numbers from different sources are not directly comparable."),
+    ("The model barely predicts", "Best test accuracy is 0.550 against a 0.514 baseline. Weapon "
+     "and victim–offender relationship, which matter most, are not in the data."),
+    ("What-If is a model, not a promise", "It treats clearance as a dial with nothing else "
+     "changing. It describes outcomes, not anyone's effort."),
+]
+
+
+s = series()
 lo, hi = int(s.year.min()), int(s.year.max())
+early, late = pooled_rate(s, *EARLY), pooled_rate(s, LATE_FROM, hi)
+WORDS = {10: "Ten in ten", 9: "Nine in ten", 8: "Eight in ten", 7: "Seven in ten", 6: "Six in ten"}
 
-# ---- Sidebar: the controls live here, like any dashboard ----
-with st.sidebar:
-    st.markdown("### Dallas Clearance Project")
-    st.caption("Homicide clearance audit · Dallas Police Department")
-    st.divider()
-    st.markdown("**Filters**")
-    # One year range for the whole dashboard: cards, Series and What-If all follow it.
-    years = st.slider("Year range", lo, hi, (lo, hi))
-    st.divider()
-    st.markdown("**Data**")
-    # Open data, literally (slide 12 stretch): hand the visitor the exact CSV.
-    st.download_button("Download series (CSV)", s.to_csv(index=False),
-                       "dallas_series.csv", "text/csv", width="stretch")
-    st.caption("Cleared = FBI definition: arrest or exceptional means. 2025 is a partial year.")
-    st.divider()
-    st.caption("Sources: FBI UCR via Murder Accountability Project · Washington Post Unsolved "
-               "Homicide Database · City of Dallas OpenData. Aggregate analysis only.")
+# ---- Year filter state: one range for the whole dashboard (hero card, Series, What-If).
+# The slider itself is drawn under the hero; its value lives in st.session_state.years,
+# so the hero card above it can already show the chosen years.
+PRESETS = {"All years": (lo, hi), f"{EARLY[0]}–{EARLY[1]}": EARLY, f"Since {LATE_FROM}": (LATE_FROM, hi)}
+if "years" not in st.session_state:
+    st.session_state.years = (lo, hi)
 
-# between(*years) unpacks the pair: between(1965, 2025). .copy() so we can add columns.
-view = s[s.year.between(*years)].copy()
-view["clearance_pct"] = view.clearance * 100
-view["unsolved"] = view.reported - view.cleared
 
-# ---- Header ----
-st.markdown("## The Dallas Clearance Project")
-st.caption(f"Showing {years[0]}–{years[1]} · {len(view)} years · "
-           "FBI UCR via Murder Accountability Project")
+def use_preset() -> None:
+    """A quick-range button moves the slider."""
+    if st.session_state.preset:
+        st.session_state.years = PRESETS[st.session_state.preset]
 
-# ---- KPI cards: four numbers, each with a sparkline of its year-by-year values ----
+
+def clear_preset() -> None:
+    """Dragging the slider by hand un-highlights the quick-range button."""
+    st.session_state.preset = None
+
+
+years = st.session_state.years
+view = window(s, *years)
 reported, cleared = int(view.reported.sum()), int(view.cleared.sum())
-# The delta compares the last year in range with the first, in percentage points.
-change = view.clearance_pct.iloc[-1] - view.clearance_pct.iloc[0]
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Homicides reported", f"{reported:,}", border=True,
-          chart_data=view.reported, chart_type="bar")
-k2.metric("Cleared", f"{cleared:,}", border=True,
-          chart_data=view.cleared, chart_type="bar")
-k3.metric("Clearance rate", f"{cleared / reported:.1%}", f"{change:+.1f} pts over range",
-          border=True, chart_data=view.clearance_pct, chart_type="line")
-k4.metric("Never cleared", f"{int(view.unsolved.sum()):,}", border=True,
-          chart_data=view.unsolved, chart_type="area")
 
-# st.tabs makes the four tabs the slides ask for; each "with" block fills one.
-tab_series, tab_map, tab_whatif, tab_model = st.tabs(["Series", "Map", "What-If", "Model"])
+# ---- Hero: sits on the slanted skyline photo (the background is drawn in app.css) ----
+with st.container(key="hero"):
+    with st.container(key="nav", horizontal=True, vertical_alignment="center"):
+        st.markdown('<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">'
+                    '<path d="M2 21V14h3v-3h3v6h2V6h3v4h2v-2l2-3 2 3v13z" fill="#FFFFFF"/></svg>',
+                    unsafe_allow_html=True, width="content")
+        # The app's name, styled as the brand in the top bar (app.css: .st-key-nav h1).
+        st.title("The Dallas Clearance Project", anchor=False, width="content")
+        st.space("stretch")
+        # Open data, literally (slide 12 stretch): hand the visitor the exact CSV.
+        st.download_button("Download series (CSV) →", s.to_csv(index=False), "dallas_series.csv",
+                           "text/csv", key="download")
+    left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
+    with left:
+        st.markdown(
+            '<p class="eyebrow">Homicide clearance audit · Dallas Police Department</p>'
+            f'<p class="headline">{WORDS.get(round(early * 10), f"{early:.0%} of")} Dallas homicides '
+            f'were solved between {EARLY[0]} and {EARLY[1]}. Since {LATE_FROM}, {late:.0%}.</p>'
+            f'<p class="lede">{len(s)} years of FBI data on {int(s.reported.sum()):,} Dallas '
+            'homicides: how many were cleared, where cases went unsolved, and what it would take '
+            'to close the gap.</p>', unsafe_allow_html=True)
+    with right:
+        with st.container(key="hero_card"):
+            st.metric(f"Clearance rate, {years[0]}–{years[1]}", f"{cleared / reported:.1%}",
+                      f"{change_pts(view):+.1f} pts")
+            spark = alt.Chart(view).mark_area(line={"color": INDIGO, "strokeWidth": 2},
+                                              color=INDIGO, opacity=0.10).encode(
+                x=alt.X("year:Q", axis=None),
+                y=alt.Y("clearance_pct:Q", axis=None, scale=alt.Scale(domain=[0, 100])),
+                tooltip=["year", alt.Tooltip("clearance_pct", title="clearance %", format=".1f")])
+            st.altair_chart(styled(spark, 90), width="stretch")
+            with st.container(key="mini", horizontal=True):
+                st.metric("Reported", f"{reported:,}")
+                st.metric("Cleared", f"{cleared:,}")
+                st.metric("Never cleared", f"{int(view.unsolved.sum()):,}")
+
+with st.container(key="filters", horizontal=True, vertical_alignment="center", gap="medium"):
+    st.slider("Year range", lo, hi, key="years", on_change=clear_preset, width=420)
+    st.segmented_control("Quick range", list(PRESETS), key="preset", on_change=use_preset,
+                         label_visibility="hidden")
+    st.markdown(f'<p class="filter-summary">Showing {years[0]}–{years[1]} · {len(view)} years</p>',
+                unsafe_allow_html=True, width="content")
+
+# ---- The big numbers: two follow the filter, two are the fixed then-vs-now comparison ----
+stats = [(f"{reported:,}", f"homicides reported in Dallas, {years[0]}–{years[1]}"),
+         (f"{cleared / reported:.1%}", f"cleared by arrest or exceptional means, {years[0]}–{years[1]}"),
+         (f"{early:.0%}", f"cleared in {EARLY[0]}–{EARLY[1]}"),
+         (f"{late:.0%}", f"cleared in {LATE_FROM}–{hi}")]
+st.markdown('<div class="stats">' + "".join(
+    f'<div><p class="stat">{v}</p><p>{t}</p></div>' for v, t in stats) + "</div>",
+    unsafe_allow_html=True)
+
+# st.tabs makes the four tabs the slides ask for, plus the Methodology stretch tab.
+tab_series, tab_map, tab_whatif, tab_model, tab_sources = st.tabs(
+    ["Series", "Map", "What-If", "Model", "Sources & Method"])
 
 with tab_series:
+    section_head("Findings", "A sixty-year slide, with one year that does not add up.",
+                 "<strong>Suspicious year: 2017.</strong> Clearance jumps to 80% in one year, then "
+                 "falls to 40% in 2018. Consistent with a reporting change, not a policing change, "
+                 "so we flag it instead of reading it as progress.")
     left, right = st.columns([2, 1])
     with left:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch"):
             panel_title("Clearance rate by year", "Share of reported homicides cleared, 0–100%")
             # scale=alt.Scale(domain=[0, 100]) locks the y-axis at 0–100% — week 10's honesty
             # rule. (st.line_chart would zoom the axis in and make dips look bigger.)
-            line = alt.Chart(view).mark_line(point=True, color=AMBER).encode(
+            line = alt.Chart(view).mark_area(
+                line={"color": INDIGO, "strokeWidth": 2.5}, color=INDIGO, opacity=0.08).encode(
                 x=alt.X("year:Q", title=None, axis=alt.Axis(format="d")),
                 y=alt.Y("clearance_pct:Q", title="Clearance (%)", scale=alt.Scale(domain=[0, 100])),
                 tooltip=["year", "reported", "cleared",
                          alt.Tooltip("clearance_pct", title="clearance %", format=".1f")],
             )
-            # Week 10's suspicious year, marked in red — only if it's inside the chosen range.
-            flag = view[view.year == 2017]
-            mark = alt.Chart(flag).mark_point(size=140, color=RED, filled=True).encode(
+            # Week 10's suspicious year, marked in amber — only if it's inside the chosen range.
+            flag = view[view.year == FLAG_YEAR]
+            mark = alt.Chart(flag).mark_point(size=120, color=AMBER, filled=True, opacity=1).encode(
                 x="year:Q", y="clearance_pct:Q")
-            label = alt.Chart(flag).mark_text(align="right", dx=-10, dy=-12, color=RED).encode(
-                x="year:Q", y="clearance_pct:Q", text=alt.value("2017: reporting change?"))
+            label = alt.Chart(flag).mark_text(align="right", dx=-10, dy=-12, color=AMBER_TEXT,
+                                              fontWeight=600).encode(
+                x="year:Q", y="clearance_pct:Q", text=alt.value(f"{FLAG_YEAR}: reporting change?"))
             # + layers the three charts on top of each other.
-            st.altair_chart(line + mark + label, width="stretch")
+            st.altair_chart(styled(line + mark + label), width="stretch")
     with right:
-        with st.container(border=True):
-            panel_title("Biggest year-over-year swings", "Week 9 sanity check 3, in this range")
-            # Same check as week 9: change from the year before, biggest moves first.
-            swings = view[["year", "clearance_pct"]].copy()
-            swings["change"] = swings.clearance_pct.diff()
-            swings = swings.dropna().reindex(swings.change.abs().sort_values(ascending=False).index)
-            st.dataframe(swings.head(6), hide_index=True, width="stretch",
-                         column_config={
-                             "year": st.column_config.NumberColumn("Year", format="%d"),
-                             "clearance_pct": st.column_config.NumberColumn("Clearance", format="%.1f%%"),
-                             "change": st.column_config.NumberColumn("Change", format="%+.1f pts"),
-                         })
-            st.caption("2017 up 30 points, then 2018 down 40: consistent with a reporting "
-                       "change, not a policing change.")
+        with st.container(border=True, height="stretch"):
+            panel_title("Biggest year-over-year swings", f"Week 9 sanity check 3, {years[0]}–{years[1]}")
+            rows = "".join(
+                f'<tr><td>{int(r.year)}</td><td class="num">{r.clearance_pct:.1f}%</td>'
+                f'<td class="num {"down" if r.change < 0 else "up"}">{r.change:+.1f} pts</td></tr>'
+                for r in swings(view).itertuples())
+            st.markdown('<table class="table"><thead><tr><th>Year</th><th class="num">Clearance</th>'
+                        f'<th class="num">Change</th></tr></thead><tbody>{rows}</tbody></table>',
+                        unsafe_allow_html=True)
 
     with st.container(border=True):
         panel_title("Reported vs cleared", "Homicides per year; the gap between them is the unsolved pile")
-        # melt turns two columns (reported, cleared) into rows tagged by name, so altair
-        # can draw them as two coloured layers from one table.
-        long = view.melt(id_vars="year", value_vars=["reported", "cleared"],
-                         var_name="count", value_name="homicides")
-        bars = alt.Chart(long).mark_area(opacity=0.55, line=True).encode(
-            x=alt.X("year:Q", title=None, axis=alt.Axis(format="d")),
-            y=alt.Y("homicides:Q", title="Homicides", stack=None),
+        # Two layers from the same rows: reported behind, cleared in front.
+        # The legend is drawn from a two-row table, so altair knows both names and colours.
+        x = alt.X("year:Q", title=None, axis=alt.Axis(format="d"))
+        reported_area = alt.Chart(view).mark_area(color=REPORTED, opacity=0.55, line={"color": "#8C95B8"}).encode(
+            x=x, y=alt.Y("reported:Q", title="Homicides"), tooltip=["year", "reported", "cleared"])
+        cleared_area = alt.Chart(view).mark_area(color=INDIGO, opacity=0.45, line={"color": INDIGO}).encode(
+            x=x, y="cleared:Q", tooltip=["year", "reported", "cleared"])
+        legend = alt.Chart(pd.DataFrame({"count": ["reported", "cleared"]})).mark_point(opacity=0).encode(
             color=alt.Color("count:N", scale=alt.Scale(domain=["reported", "cleared"],
-                                                        range=[SLATE, AMBER]),
-                            legend=alt.Legend(orient="top", title=None)),
-            tooltip=["year", "count", "homicides"],
-        )
-        st.altair_chart(bars, width="stretch")
+                                                        range=[REPORTED, INDIGO])))
+        st.altair_chart(styled(reported_area + cleared_area + legend), width="stretch")
 
 with tab_map:
-    with st.container(border=True):
-        panel_title("Where cases went unsolved, 2007–2017",
-                    "1,567 Dallas homicides · orange = open / no arrest · Washington Post")
-        # Read week 10's map file as text and embed it. Nothing about the map is rebuilt here.
-        html = Path("reports/dallas_map.html").read_text(encoding="utf-8")
-        components.html(html, height=620, scrolling=False)
-    st.caption("The map covers the Washington Post's 2007–2017 file and does not follow the year filter.")
+    section_head("Map", "Where cases went unsolved, 2007–2017.",
+                 "1,567 Dallas homicides from the Washington Post's file. Orange dots are cases "
+                 "still open with no arrest; green dots were closed. The file covers 2007–2017 "
+                 "only, so the map does not follow the year filter.")
+    with st.container(border=True, key="map_card"):
+        # st.iframe embeds week 10's map file as it is. Nothing about the map is rebuilt here.
+        # (It replaces st.components.v1.html, which Streamlit is retiring.)
+        st.iframe(Path("reports/dallas_map.html"), height=600)
 
 with tab_whatif:
-    left, right = st.columns([2, 1])
+    section_head("What-If", "What if Dallas had held a different clearance rate?",
+                 f"Move the dial to apply one clearance rate to every year in {years[0]}–{years[1]}. "
+                 "Years already above the dial add nothing.")
+    left, right = st.columns([1, 2])
     with left:
-        with st.container(border=True):
-            panel_title("What if Dallas had held a different clearance rate?",
-                        f"Applied to every year in {years[0]}–{years[1]}")
+        with st.container(border=True, height="stretch"):
             # 30 to 90, starting at 62.
             base = st.slider("Counterfactual clearance %", 30, 90, 62)
-    cf = view.copy()
-    # Cases that WOULD have been cleared each year at the slider's rate.
-    cf["cf_cleared"] = cf.reported * base / 100
-    # How many more than actually were. .clip(lower=0) turns negatives into 0, so years
-    # that beat the slider's rate don't cancel out years that fell short.
-    cf["extra"] = (cf.cf_cleared - cf.cleared).clip(lower=0)
+            cf = view.assign(extra=whatif_extra(view, base))
+            st.metric(f"Additional cases cleared, {years[0]}–{years[1]}", f"{int(cf.extra.sum()):,}")
+            # The honesty caption. Non-negotiable (slide 5): a model, a dial, outcomes not effort.
+            st.caption("A model, not a promise. Assumes the clearance rate is a dial and nothing "
+                       "else changes. It says what outcomes would have been if rates had matched, "
+                       "not that anyone tried less hard.")
     with right:
-        st.metric(f"Additional cases cleared, {years[0]}–{years[1]}",
-                  f"{int(cf.extra.sum()):,}", border=True)
-    with st.container(border=True):
-        panel_title("Additional cases by year", "Years already above the dial add nothing")
-        st.bar_chart(cf, x="year", y="extra", color=AMBER, x_label="", y_label="Additional cases")
-        # The honesty caption. Non-negotiable (slide 5): a model, a dial, outcomes not effort.
-        st.caption("A model, not a promise. Assumes the clearance rate is a dial and nothing else "
-                   "changes. It says what outcomes would have been if rates had matched, not that "
-                   "anyone tried less hard.")
+        with st.container(border=True, height="stretch"):
+            panel_title("Additional cases by year",
+                        "Cases that would have been cleared at the dial's rate, minus those that were")
+            extra_bars = alt.Chart(cf).mark_bar(color=INDIGO, opacity=0.85).encode(
+                x=alt.X("year:O", title=None, axis=alt.Axis(labelAngle=0, values=list(
+                    range((years[0] + 9) // 10 * 10, years[1] + 1, 10 if len(cf) > 20 else 2)))),
+                y=alt.Y("extra:Q", title="Additional cases"),
+                tooltip=["year", alt.Tooltip("extra", title="additional cases", format=".0f")])
+            st.altair_chart(styled(extra_bars, 260), width="stretch")
 
 with tab_model:
-    imp = load_importances()
+    section_head("Model", "Can a model tell which cases go unsolved? Barely.",
+                 "Trained on City of Dallas OpenData murders from 2014 on, using year, month, place "
+                 "type, police division and location. None of the models does much better than "
+                 "always guessing the most common outcome.")
+    imp = importances()
     left, right = st.columns([1, 1])
     with left:
         with st.container(border=True):
             panel_title("What the tree model leaned on", "Week 13 · decision tree importances")
             # Only the features the tree actually used — the rest are 0 and would be empty bars.
-            st.bar_chart(imp[imp > 0], horizontal=True, color=AMBER)
+            used = imp[imp > 0].rename_axis("feature").reset_index(name="importance")
+            imp_bars = alt.Chart(used).mark_bar(color=INDIGO, cornerRadiusEnd=4).encode(
+                x=alt.X("importance:Q", title="Importance"),
+                y=alt.Y("feature:N", title=None, sort="-x"),
+                tooltip=["feature", alt.Tooltip("importance", format=".3f")])
+            st.altair_chart(styled(imp_bars, 220), width="stretch")
+            st.caption("With test accuracy this close to the baseline, these splits are more likely "
+                       "noise than signal.")
     with right:
         with st.container(border=True, height=520):
             # Week 13's notes, including the three careful sentences, shown as written.
             st.markdown(Path("reports/model_notes.md").read_text(encoding="utf-8"))
+
+with tab_sources:
+    section_head("Sources and method", "Where every number comes from.",
+                 "Three public datasets, each used for one part of the dashboard. Nothing is "
+                 "estimated by hand: every figure is printed by a script you can rerun.")
+    for n, src in enumerate(SOURCES, start=1):
+        details = "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in src["rows"])
+        chips = "".join(f'<span class="chip">{u}</span>' for u in src["used"])
+        st.markdown(
+            f'<article class="source"><div class="source-top"><div class="source-title">'
+            f'<span class="num-tile">{n}</span><div><h3>{src["title"]}</h3><p>{src["publisher"]}</p>'
+            f'</div></div><a href="{src["url"]}" target="_blank">{src["link"]} ↗</a></div>'
+            f'<p class="used">Used in {chips}</p><dl>{details}</dl></article>',
+            unsafe_allow_html=True)
+
+    section_head("Read before you quote", "What the data can and cannot say.", "")
+    st.markdown('<div class="features">' + "".join(
+        f"<div><h3>{t}</h3><p>{b}</p></div>" for t, b in CAVEATS) + "</div>", unsafe_allow_html=True)
+
+    left, right = st.columns([3, 2], gap="medium")
+    with left:
+        with st.container(border=True, key="rebuild"):
+            st.markdown("#### Rebuild it yourself")
+            st.caption("From a fresh clone, after `pip install -r requirements.txt`:")
+            st.code("python -m src.get_data      # MAP + Washington Post files\n"
+                    "python -m src.series        # reports/dallas_series.csv\n"
+                    "python -m src.casemap       # reports/dallas_map.html\n"
+                    "python -m src.fetch_city    # Dallas OpenData (DALLAS_APP_TOKEN in .env)\n"
+                    "python -m src.predict       # reports/model_notes.md\n"
+                    "streamlit run src/app.py", language="bash")
+    with right:
+        with st.container(border=True, height="stretch"):
+            st.markdown("#### Photo")
+            st.caption("Dallas night skyline by Carol M. Highsmith, Library of Congress, Carol M. "
+                       "Highsmith Archive. Public domain, via "
+                       "[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dallas_night_skyline.jpg).")
+
+st.markdown(
+    '<div class="footer"><p><strong>The Dallas Clearance Project</strong> · DayOne · ITSS/OPRE 3312</p>'
+    '<p>Sources: FBI UCR via Murder Accountability Project · Washington Post Unsolved Homicide '
+    'Database · City of Dallas OpenData. Aggregate analysis only. Skyline photo: Carol M. '
+    'Highsmith, Library of Congress (public domain).</p></div>', unsafe_allow_html=True)

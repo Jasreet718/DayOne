@@ -16,6 +16,14 @@ python -m src.series               # writes reports/dallas_series.csv
 pytest
 ```
 
+## Dashboard
+
+```bash
+streamlit run src/app.py           # from the repo root -> http://localhost:8501
+```
+
+Five tabs: Series, Map, What-If, Model, Sources & Method, all driven by one year filter. The app reads only `reports/` and does its arithmetic through `src/clearance.py` (tested in `tests/test_clearance.py`). Theme: `.streamlit/config.toml`; layout: `src/app.css`; skyline photo: `src/static/` (Carol M. Highsmith, Library of Congress, public domain).
+
 ## Data sources
 
 - Murder Accountability Project, UCR homicide and clearance data (UCR65_25), murderdata.org, accessed 2026-11-11.
