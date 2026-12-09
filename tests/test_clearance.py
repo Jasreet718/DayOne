@@ -1,0 +1,41 @@
+# tests/test_clearance.py — the dashboard's numbers, checked against hand-worked values.
+# Run from the repo root with:  pytest
+import pandas as pd
+import pytest
+
+from src.clearance import change_pts, load_series, pooled_rate, swings, whatif_extra, window
+
+
+@pytest.fixture
+def s():
+    return load_series()
+
+
+def test_pooled_rate_is_total_cleared_over_total_reported():
+    tiny = pd.DataFrame({"year": [1, 2], "reported": [100, 300], "cleared": [90, 150]})
+    # (90 + 150) / (100 + 300) = 0.60, not the 0.70 average of 0.9 and 0.5.
+    assert pooled_rate(tiny, 1, 2) == pytest.approx(0.60)
+
+
+def test_full_series_totals(s):
+    assert int(s.reported.sum()) == 14157
+    assert int(s.cleared.sum()) == 10030
+    assert pooled_rate(s, 2014, 2025) == pytest.approx(1168 / 2164)
+
+
+def test_window_includes_both_ends(s):
+    v = window(s, 2014, 2025)
+    assert v.year.min() == 2014 and v.year.max() == 2025 and len(v) == 12
+
+
+def test_change_and_swings(s):
+    v = window(s, 2014, 2025)
+    assert change_pts(v) == pytest.approx(-6.0, abs=0.05)
+    top = swings(v)
+    assert list(top.year[:2]) == [2018, 2017]      # the 2017-2018 reporting change
+
+
+def test_whatif_never_negative_and_matches_the_dashboard(s):
+    extra = whatif_extra(s, 62)
+    assert (extra >= 0).all()
+    assert round(extra.sum()) == 274

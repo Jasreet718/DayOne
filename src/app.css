@@ -1,0 +1,136 @@
+/* src/app.css — the dashboard's layout. Colours and fonts are in .streamlit/config.toml;
+   this file adds what the theme cannot: the skyline band, cards, the sticky filter and the
+   section styles. Streamlit gives elements made with key="..." the class .st-key-...,
+   which is what the .st-key-hero / .st-key-filters rules below target. */
+
+/* ---- page: edge to edge, content centred at 1160px ---- */
+[data-testid="stMainBlockContainer"] {
+  max-width: none;
+  padding: .75rem max(2rem, calc((100% - 1160px) / 2)) 0;
+  /* The slanted skyline band, top layer first: a white triangle cuts the bottom edge,
+     white fills everything below the band, an indigo wash keeps white text readable,
+     and the photo sits underneath. --band is the band's height on the left edge. */
+  --band: 700px;
+  background:
+    linear-gradient(to bottom right, transparent 49.8%, #FFFFFF 50%) 0 calc(var(--band) - 190px) / 100% 190px no-repeat,
+    linear-gradient(#FFFFFF, #FFFFFF) 0 var(--band) / 100% 100% no-repeat,
+    linear-gradient(105deg, rgba(18,14,64,.92) 0%, rgba(42,32,140,.78) 42%,
+                    rgba(81,69,229,.35) 75%, rgba(245,165,36,.20) 100%) 0 0 / 100% var(--band) no-repeat,
+    url("app/static/dallas-night.jpg") center -200px / 100% auto no-repeat,
+    #1B1650;
+}
+header[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] h1 a, [data-testid="stHeaderActionElements"] { display: none; }
+
+/* ---- top bar on the photo: brand (the st.title) and the download pill ---- */
+.st-key-nav { padding: .5rem 0 1rem; gap: .6rem; }
+.st-key-nav h1 { color: #FFFFFF; font-size: 1.15rem; font-weight: 800; letter-spacing: -.02em;
+  padding: 0; line-height: 1.2; }
+.st-key-download button, .st-key-website a { background: rgba(255,255,255,.18); color: #FFFFFF; border: 0;
+  border-radius: 999px; min-height: 44px; padding: 0 1.25rem; font-weight: 600; }
+.st-key-download button:hover, .st-key-website a:hover { background: rgba(255,255,255,.28); color: #FFFFFF; }
+
+/* ---- hero text ---- */
+.st-key-hero { color: #FFFFFF; padding-bottom: 170px; }
+.st-key-hero .eyebrow { color: #FFD48A; font-weight: 600; font-size: 15px; margin: 0 0 1rem; }
+.st-key-hero .headline { font-family: "Manrope", sans-serif; color: #FFFFFF;
+  font-size: clamp(2.1rem, 4.2vw, 3.25rem); font-weight: 800; letter-spacing: -.035em;
+  line-height: 1.06; margin: 0 0 1.25rem; }
+.st-key-hero .lede { color: #E3E1FF; font-size: 1.15rem; line-height: 1.6; max-width: 34em; margin: 0; }
+
+/* ---- the white card on the right of the hero ---- */
+.st-key-hero_card { background: #FFFFFF; color: #101A33; border-radius: 14px; padding: 1.5rem 1.6rem 1.1rem;
+  box-shadow: 0 2px 6px rgba(16,26,51,.06), 0 16px 40px rgba(16,26,51,.16); gap: .4rem; }
+.st-key-hero_card [data-testid="stMetricValue"] { font-size: 2.5rem; }
+.st-key-mini { border-top: 1px solid #E6E9F2; padding-top: .9rem; gap: 1rem; }
+.st-key-mini [data-testid="stMetricValue"] { font-family: "Inter", sans-serif; font-size: 1.15rem;
+  font-weight: 600; letter-spacing: 0; }
+
+/* ---- the year filter: sticks to the top while you scroll ---- */
+.st-key-filters { position: sticky; top: .5rem; z-index: 50; margin-top: -40px;
+  padding: .6rem 1.25rem; background: rgba(255,255,255,.9);
+  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid #E6E9F2; border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(16,26,51,.06), 0 16px 40px rgba(16,26,51,.10); }
+.filter-summary { margin: 0; font-size: 13px; color: #4B5671; white-space: nowrap; }
+
+/* ---- the big numbers row ---- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 28px;
+  padding: 2.25rem 0 2.5rem; }
+.stats > div { padding-left: 16px; border-left: 2px solid #E6E9F2; }
+.stats > div:first-child { border-color: #5145E5; }
+.stats .stat { font-family: "Manrope", sans-serif; font-size: 40px; font-weight: 700;
+  letter-spacing: -.03em; margin: 0; color: #101A33; line-height: 1.2; }
+.stats p:last-child { font-size: 14px; color: #4B5671; margin: 4px 0 0; }
+
+/* ---- tabs as a pill bar ---- */
+[role="tablist"] { gap: 4px; padding: 4px; background: #F1F2F8; border-radius: 999px;
+  width: fit-content; max-width: 100%; overflow-x: auto; }
+[data-testid="stTab"] { height: 40px; padding: 0 18px; border-radius: 999px; }
+[data-testid="stTab"][aria-selected="true"] { background: #FFFFFF; box-shadow: 0 1px 3px rgba(16,26,51,.14); }
+[data-testid="stTab"] p { font-weight: 600; }
+.react-aria-SelectionIndicator { display: none; }
+
+/* ---- section heads inside each tab ---- */
+.section-head { display: flex; flex-direction: column; gap: 10px; max-width: 720px; padding: 1.5rem 0 .75rem; }
+.section-head .eyebrow-dark { font-size: 15px; font-weight: 600; color: #5145E5; margin: 0; }
+.section-head h2 { font-family: "Manrope", sans-serif; font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  font-weight: 800; letter-spacing: -.03em; line-height: 1.1; padding: 0; margin: 0; color: #101A33; }
+.section-head p { font-size: 1.05rem; line-height: 1.6; color: #4B5671; margin: 0; }
+
+/* ---- cards ---- */
+[data-testid="stMetricLabel"] p { font-size: .8rem; font-weight: 500; color: #4B5671; }
+[data-testid="stMetricValue"] { font-family: "Manrope", sans-serif; font-weight: 800; letter-spacing: -.03em; }
+.panel-title { font-weight: 600; font-size: 1.05rem; margin: 0; color: #101A33; }
+.panel-sub { color: #4B5671; font-size: .85rem; margin: 0 0 .5rem 0; }
+
+/* ---- HTML tables (swings) ---- */
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th { text-align: left; font-size: 12px; font-weight: 500; color: #4B5671; padding: 0 0 6px;
+  border: 0; background: none; }
+.table td { padding: 10px 0; border: 0; border-top: 1px solid #E6E9F2; }
+.table .num { text-align: right; }
+.table .down { color: #B42318; font-weight: 600; }
+.table .up { color: #0F7A4F; font-weight: 600; }
+
+/* ---- sources tab ---- */
+.source { display: flex; flex-direction: column; gap: 14px; padding: 28px; margin-bottom: 20px;
+  background: #FFFFFF; border: 1px solid #E6E9F2; border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(16,26,51,.06), 0 16px 40px rgba(16,26,51,.08); }
+.source-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.source-top > a { font-size: 15px; font-weight: 600; padding: 10px 0; }
+.source-title { display: flex; gap: 14px; align-items: flex-start; }
+.source-title h3 { font-family: "Manrope", sans-serif; font-size: 22px; font-weight: 800;
+  letter-spacing: -.02em; padding: 0; margin: 0; }
+.source-title p { font-size: 15px; color: #4B5671; margin: 4px 0 0; }
+.num-tile { flex: none; width: 36px; height: 36px; border-radius: 10px; background: #5145E5; color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.used { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: #4B5671; margin: 0; }
+.chip { padding: 4px 10px; border-radius: 999px; background: #EEEDFD; color: #3B31C4; font-weight: 600; }
+.source dl { margin: 0; }
+.source dl > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 12px 0;
+  border-top: 1px solid #E6E9F2; }
+.source dt { font-size: 13px; font-weight: 600; color: #4B5671; }
+.source dd { margin: 0; font-size: 15px; line-height: 1.55; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 28px; padding-bottom: 2rem; }
+.features > div { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 2px solid #E6E9F2; }
+.features > div:first-child { border-color: #5145E5; }
+.features h3 { font-size: 17px; font-weight: 600; padding: 0; margin: 0; }
+.features p { font-size: 15px; line-height: 1.6; color: #4B5671; margin: 0; }
+.st-key-rebuild { background: #101A33; }
+.st-key-rebuild h4, .st-key-rebuild p { color: #E3E7F2; }
+
+/* ---- footer ---- */
+.footer { margin: 3rem calc(-1 * max(2rem, (100vw - 1160px) / 2)) 0;
+  padding: 2.5rem max(2rem, calc((100vw - 1160px) / 2));
+  background: #101A33; color: #C5CCE0; font-size: .875rem; line-height: 1.6; }
+.footer p { margin: 0 0 .4rem; color: #C5CCE0; }
+.footer strong { color: #FFFFFF; }
+
+/* ---- small screens ---- */
+@media (max-width: 720px) {
+  [data-testid="stMainBlockContainer"] { --band: 1100px; }
+  .st-key-hero { padding-bottom: 110px; }
+  .st-key-filters { position: static; margin-top: -30px; }
+  .source dl > div { grid-template-columns: 1fr; gap: 2px; }
+}

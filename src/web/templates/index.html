@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block hero %}
+<section class="hero">
+  <div class="hero-text">
+    <p class="eyebrow-light">Homicide clearance audit · Dallas Police Department</p>
+    <h1>{{ early_words }} Dallas homicides were solved between {{ early_range[0] }} and {{ early_range[1] }}. Since {{ late_from }}, {{ "%.0f"|format(late * 100) }}%.</h1>
+    <p class="lede">{{ years }} years of FBI data on {{ "{:,}".format(reported) }} Dallas homicides: how many were cleared, where cases went unsolved, and what it would take to close the gap.</p>
+    <div class="actions">
+      <a class="pill pill-white" href="#findings">Explore the findings →</a>
+      <a class="pill pill-outline" href="sources.html">Sources and method</a>
+    </div>
+  </div>
+  <div class="card hero-card">
+    <div class="hero-card-top">
+      <div>
+        <p class="label">Clearance rate, <span data-range>{{ y0 }}–{{ y1 }}</span></p>
+        <p class="hero-number" data-rate>{{ "%.1f"|format(rate * 100) }}%</p>
+      </div>
+      <span id="change" class="badge badge-down">{{ "%+.1f"|format(change) }} pts</span>
+    </div>
+    <svg id="spark" class="spark" viewBox="0 0 360 90" aria-hidden="true"></svg>
+    <div class="mini-stats">
+      <div><p class="label">Reported</p><p data-reported>{{ "{:,}".format(reported) }}</p></div>
+      <div><p class="label">Cleared</p><p data-cleared>{{ "{:,}".format(cleared) }}</p></div>
+      <div><p class="label">Never cleared</p><p data-unsolved>{{ "{:,}".format(unsolved) }}</p></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+<div class="filter-bar" role="region" aria-label="Year filter">
+  <p class="filter-title">Year range</p>
+  <div class="filter-sliders">
+    <label for="lo">From <output id="lo-out" for="lo">{{ y0 }}</output></label>
+    <input id="lo" type="range" min="{{ y0 }}" max="{{ y1 }}" value="{{ y0 }}" step="1">
+    <label for="hi">To <output id="hi-out" for="hi">{{ y1 }}</output></label>
+    <input id="hi" type="range" min="{{ y0 }}" max="{{ y1 }}" value="{{ y1 }}" step="1">
+  </div>
+  <div class="presets">
+    {% for label, lo, hi in presets %}<button type="button" data-preset="{{ lo }}-{{ hi }}" aria-pressed="false">{{ label }}</button>{% endfor %}
+  </div>
+  <p class="filter-summary">Showing <span data-range>{{ y0 }}–{{ y1 }}</span> · <span data-years>{{ years }} years</span></p>
+</div>
+
+<section class="stats">
+  <div><p class="stat" data-reported>{{ "{:,}".format(reported) }}</p><p>homicides reported in Dallas, <span data-range>{{ y0 }}–{{ y1 }}</span></p></div>
+  <div><p class="stat" data-rate>{{ "%.1f"|format(rate * 100) }}%</p><p>cleared by arrest or exceptional means, <span data-range>{{ y0 }}–{{ y1 }}</span></p></div>
+  <div><p class="stat">{{ "%.0f"|format(early * 100) }}%</p><p>cleared in {{ early_range[0] }}–{{ early_range[1] }}</p></div>
+  <div><p class="stat">{{ "%.0f"|format(late * 100) }}%</p><p>cleared in {{ late_from }}–{{ y1 }}</p></div>
+</section>
+
+<section id="findings" class="section">
+  <div class="section-head">
+    <p class="eyebrow">Findings</p>
+    <h2>A sixty-year slide, with one year that does not add up.</h2>
+    <p>2017 jumps up 30 points and 2018 falls 40. That pattern is consistent with a reporting change, not a policing change, so we flag it instead of reading it as progress.</p>
+  </div>
+  <div class="row">
+    <div class="card grow-2">
+      <h3>Clearance rate by year</h3>
+      <p class="sub">Share of reported homicides cleared, 0–100%</p>
+      <div class="chart"><svg id="clearance-chart" viewBox="0 0 760 260" role="img" aria-label="Line chart of the Dallas clearance rate by year"></svg></div>
+    </div>
+    <div class="card grow-1">
+      <h3>Biggest year-over-year swings</h3>
+      <p class="sub">Week 9 sanity check 3, in <span data-range>{{ y0 }}–{{ y1 }}</span></p>
+      <table class="table">
+        <thead><tr><th>Year</th><th class="num">Clearance</th><th class="num">Change</th></tr></thead>
+        <tbody id="swings">
+        {% for r in swings %}
+          <tr><td>{{ "%d"|format(r.year) }}</td><td class="num">{{ "%.1f"|format(r.pct) }}%</td>
+              <td class="num {{ 'down' if r.change < 0 else 'up' }}">{{ "%+.1f"|format(r.change) }} pts</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Reported vs cleared</h3>
+    <p class="sub">Homicides per year; the gap between them is the unsolved pile</p>
+    <div class="legend"><span><i class="key key-reported"></i>reported</span><span><i class="key key-cleared"></i>cleared</span></div>
+    <div class="chart"><svg id="reported-chart" viewBox="0 0 760 260" role="img" aria-label="Area chart of Dallas homicides reported and cleared per year"></svg></div>
+    <noscript><p class="sub">Turn on JavaScript to see the charts and use the year filter.</p></noscript>
+  </div>
+</section>
+
+<section id="map" class="section">
+  <div class="section-head">
+    <p class="eyebrow">Map</p>
+    <h2>Where cases went unsolved, 2007–2017.</h2>
+    <p>1,567 Dallas homicides from the Washington Post's file. Orange dots are cases still open with no arrest; green dots were closed. This file covers 2007–2017 only, so the map does not follow the year filter.</p>
+  </div>
+  <div class="card card-flush">
+    <iframe class="map" src="map.html" title="Map of Dallas homicides, 2007 to 2017, coloured by whether the case was closed"></iframe>
+  </div>
+</section>
+
+<section id="what-if" class="section">
+  <div class="section-head">
+    <p class="eyebrow">What-If</p>
+    <h2>What if Dallas had held a different clearance rate?</h2>
+    <p>Move the dial to apply one clearance rate to every year in <span data-range>{{ y0 }}–{{ y1 }}</span>. Years already above the dial add nothing.</p>
+  </div>
+  <div class="row">
+    <div class="card grow-1">
+      <label class="label" for="dial">Counterfactual clearance rate</label>
+      <p class="hero-number"><output id="dial-out" for="dial">62%</output></p>
+      <input id="dial" type="range" min="30" max="90" value="62" step="1">
+      <p class="label" style="margin-top:24px">Additional cases cleared, <span data-range>{{ y0 }}–{{ y1 }}</span></p>
+      <p class="hero-number" id="extra">—</p>
+      <p class="sub">A model, not a promise. It assumes the clearance rate is a dial and nothing else changes. It says what outcomes would have been if rates had matched, not that anyone tried less hard.</p>
+    </div>
+    <div class="card grow-2">
+      <h3>Additional cases by year</h3>
+      <p class="sub">Cases that would have been cleared at the dial's rate, minus those that were</p>
+      <div class="chart"><svg id="whatif-chart" viewBox="0 0 760 260" role="img" aria-label="Bar chart of additional cases cleared per year at the chosen rate"></svg></div>
+      <noscript><p class="sub">Turn on JavaScript to use the dial.</p></noscript>
+    </div>
+  </div>
+</section>
+
+<section id="model" class="section">
+  <div class="section-head">
+    <p class="eyebrow">Model</p>
+    <h2>Can a model tell which cases go unsolved? Barely.</h2>
+    <p>Trained on City of Dallas OpenData murders from 2014 on, using year, month, place type, police division and location. None of the models does much better than always guessing the most common outcome.</p>
+  </div>
+  <div class="row">
+    <div class="card grow-1">
+      <h3>Test accuracy</h3>
+      <p class="sub">Week 13 · the only scores we quote</p>
+      <table class="table">
+        <thead><tr><th>Model</th><th class="num">Accuracy</th></tr></thead>
+        <tbody>
+        {% for m, v in scores %}<tr><td>{{ m }}</td><td class="num">{{ "%.3f"|format(v) }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card grow-1">
+      <h3>What the tree model leaned on</h3>
+      <p class="sub">Decision tree importances, features it used</p>
+      <ul class="bars">
+      {% for name, v, share in importances %}
+        <li><span>{{ name }}</span><span class="bar"><i style="width: {{ '%.1f'|format(share * 100) }}%"></i></span><span class="num">{{ "%.2f"|format(v) }}</span></li>
+      {% endfor %}
+      </ul>
+      <p class="sub">With test accuracy this close to the baseline, these splits are more likely noise than signal. Weapon and victim–offender relationship matter most nationally, and neither is in the data.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script id="series-data" type="application/json">{{ series_json }}</script>
+<script src="assets/site.js"></script>
+{% endblock %}

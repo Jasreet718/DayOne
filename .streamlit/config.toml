@@ -1,27 +1,31 @@
 # .streamlit/config.toml — the dashboard's look. Streamlit reads this automatically
 # when you run `streamlit run src/app.py` from the repo root. No code needed.
+# Layout extras (skyline band, cards, sticky filter) are in src/app.css.
 
 [theme]
-base = "dark"
-primaryColor = "#E3A13B"              # amber: sliders, buttons, highlights
-backgroundColor = "#0E1117"           # page
-secondaryBackgroundColor = "#161B24"  # sidebar, cards, inputs
-textColor = "#E6E8EB"
-borderColor = "#262D3A"
-redColor = "#E5534B"
-greenColor = "#3FB68B"
-baseRadius = "medium"
+base = "light"
+primaryColor = "#5145E5"              # indigo: sliders, buttons, selected tab
+backgroundColor = "#FFFFFF"           # page
+secondaryBackgroundColor = "#F5F6FA"  # inputs, code blocks
+textColor = "#101A33"
+borderColor = "#E6E9F2"
+linkColor = "#5145E5"
+redColor = "#B42318"
+greenColor = "#0F7A4F"
+baseRadius = "large"
 showWidgetBorder = true
-showSidebarBorder = true
 
 # Google Fonts, loaded by name:url.
-font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
-headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap"
 codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&display=swap"
-headingFontWeights = [600, 600, 600, 500, 500, 500]
+headingFontWeights = [800, 800, 700, 600, 600, 600]
 
-# Chart colours, in order: amber, slate, teal, red.
-chartCategoricalColors = ["#E3A13B", "#5B6B82", "#3FB68B", "#E5534B"]
+# Chart colours, in order: indigo, reported grey-blue, amber, green.
+chartCategoricalColors = ["#5145E5", "#AEB6D3", "#F5A524", "#0F7A4F"]
 
 [client]
 toolbarMode = "minimal"   # hides the developer menu so it reads as a product
+
+[server]
+enableStaticServing = true   # serves src/static/ (the skyline photo) at app/static/

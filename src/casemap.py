@@ -60,6 +60,10 @@ def build_map(points: pd.DataFrame, title: str) -> folium.Map:
     # A plain grey version of the same city, so the orange and green dots stand out more.
     folium.TileLayer(ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
                      attr="Tiles &copy; Esri", name="Light grey", show=False).add_to(m)
+    # Esri's free satellite photo of the city, for anyone who wants to see the ground itself.
+    folium.TileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                     attr="Tiles &copy; Esri, Maxar, Earthstar Geographics",
+                     name="Satellite", show=False).add_to(m)
 
     for _, row in points.iterrows():  # one turn per case
         color = "orange" if row.unsolved == 1 else "green"
