@@ -19,6 +19,7 @@ import streamlit as st
 
 from src.clearance import change_pts, load_series, pooled_rate, swings, whatif_extra, window
 from src.build_site import build as build_website
+from src.casemap import build_map, WAPO, CITY   # week 10's map builder, imported not copied
 
 HERE = Path(__file__).parent
 # Chart colours. They match the theme in .streamlit/config.toml.
@@ -59,6 +60,21 @@ def website() -> str | None:
     except Exception as err:  # show the reason in the app instead of a dead link
         return f"The website could not be built: {err}. Try `python -m src.build_site` in a terminal."
     return None
+
+
+@st.cache_data
+def load_points() -> pd.DataFrame:
+    """Week 10's map points: source, year, lat, lon, unsolved. Written by src.casemap."""
+    return pd.read_csv("reports/map_points.csv")
+
+
+# Building 1,500 dots takes a second, so remember each map by its (source, years) choice.
+@st.cache_data
+def map_html(source: str, y0: int, y1: int) -> str:
+    """The folium map for one source and year range, as a full HTML page."""
+    pts = load_points()
+    shown = pts[(pts.source == source) & pts.year.between(y0, y1)]
+    return build_map(shown, f"{source} &middot; showing {y0}&ndash;{y1}").get_root().render()
 
 
 @st.cache_data
@@ -110,7 +126,7 @@ SOURCES = [
               ("Project file", "<code>data/wapo_dallas.csv</code>")]},
     {"title": "Police Incidents (resource qv6i-rri7)", "publisher": "City of Dallas OpenData",
      "url": "https://www.dallasopendata.com/resource/qv6i-rri7.json", "link": "dallasopendata.com",
-     "used": ["Model"],
+     "used": ["Map", "Model"],
      "rows": [("Coverage", "June 2014 to present: 1,118 murders after dropping 15 with no coordinates."),
               ("Definition", "Murder = <code>offincident</code> contains MURDER or equals HOMICIDE. "
                              "Unsolved = status is Open or Suspended."),
@@ -121,8 +137,8 @@ SOURCES = [
 CAVEATS = [
     ("2017 does not add up", "Clearance jumps 30 points in 2017 and falls 40 in 2018. That is "
      "consistent with a reporting change, not a policing change."),
-    ("Three sources, three time spans", "The series runs 1965–2025, the map 2007–2017 and the "
-     "model 2014 onward. Numbers from different sources are not directly comparable."),
+    ("Three sources, three time spans", "The series runs 1965–2025, the Post's map 2007–2017 "
+     "and the city's feed 2014 onward. Numbers from different sources are not directly comparable."),
     ("The model barely predicts", "Best test accuracy is 0.550 against a 0.514 baseline. Weapon "
      "and victim–offender relationship, which matter most, are not in the data."),
     ("What-If is a model, not a promise", "It treats clearance as a dial with nothing else "
@@ -274,14 +290,36 @@ with tab_series:
         st.altair_chart(styled(reported_area + cleared_area + legend), width="stretch")
 
 with tab_map:
-    section_head("Map", "Where cases went unsolved, 2007–2017.",
-                 "1,567 Dallas homicides from the Washington Post's file. Orange dots are cases "
-                 "still open with no arrest; green dots were closed. The file covers 2007–2017 "
-                 "only, so the map does not follow the year filter.")
-    with st.container(border=True, key="map_card"):
-        # st.iframe embeds week 10's map file as it is. Nothing about the map is rebuilt here.
-        # (It replaces st.components.v1.html, which Streamlit is retiring.)
-        st.iframe(Path("reports/dallas_map.html"), height=600)
+    section_head("Map", "Where cases went unsolved.",
+                 "One dot per homicide: orange is still open with no arrest, green was closed. "
+                 "The dots follow the year filter. Two sources cover different years, so pick one; "
+                 "switch the background (streets, light grey, satellite) in the map's top-right corner.")
+    pts = load_points()
+    # Two sources cover different years, so the visitor picks one. required=True means
+    # one is always selected (clicking the active one again won't clear it).
+    source = st.segmented_control("Source", [WAPO, CITY], default=WAPO, required=True)
+    # The year filter at the top filters the dots, like every other panel.
+    shown = pts[(pts.source == source) & pts.year.between(*years)]
+
+    if shown.empty:
+        st.info(f"No cases from {source} in {years[0]}–{years[1]}. "
+                "Move the year range into the years this source covers.")
+    else:
+        # Three numbers for exactly the dots on the map.
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Cases on the map", f"{len(shown):,}", border=True)
+        m2.metric("Open / no arrest", f"{int(shown.unsolved.sum()):,}", border=True)
+        m3.metric("Share unsolved", f"{shown.unsolved.mean():.0%}", border=True)
+        with st.container(border=True, key="map_card"):
+            # The range actually covered, which can be narrower than the filter's.
+            y0, y1 = int(shown.year.min()), int(shown.year.max())
+            panel_title(f"Where cases went unsolved, {y0}–{y1}",
+                        "Orange = open / no arrest · green = closed · switch the background top-right")
+            # st.iframe shows the map page. (It replaces st.components.v1.html, which
+            # Streamlit is retiring.)
+            st.iframe(map_html(source, *years), height=620)
+    st.caption("Unsolved: the Post's 'Open/No arrest', or the city's 'Open' or 'Suspended' status. "
+               "The two sources count cases differently; see week 11's audit.")
 
 with tab_whatif:
     section_head("What-If", "What if Dallas had held a different clearance rate?",
