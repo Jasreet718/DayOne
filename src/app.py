@@ -44,10 +44,21 @@ def series() -> pd.DataFrame:
 
 
 @st.cache_resource
-def website() -> Path:
+def website() -> str | None:
     """Build the HTML website into src/static/site/ once per server start, so the
-    "Website version" button always works, on a laptop or on the Linode server."""
-    return build_website()
+    "Website version" button works on a laptop or on the Linode server.
+    Returns None when the website is ready, or what to do when it can't be shown."""
+    if not st.get_option("server.enableStaticServing"):
+        # Streamlit reads .streamlit/config.toml only at start-up, and only from the
+        # folder it was started in. Without it, /app/static/ answers 404.
+        return ("The website link is off because Streamlit didn't load .streamlit/config.toml. "
+                "Stop Streamlit (Ctrl+C), go to the repo root, and start it again: "
+                "`streamlit run src/app.py`")
+    try:
+        build_website()
+    except Exception as err:  # show the reason in the app instead of a dead link
+        return f"The website could not be built: {err}. Try `python -m src.build_site` in a terminal."
+    return None
 
 
 @st.cache_data
@@ -119,7 +130,7 @@ CAVEATS = [
 ]
 
 
-website()
+website_problem = website()
 s = series()
 lo, hi = int(s.year.min()), int(s.year.max())
 early, late = pooled_rate(s, *EARLY), pooled_rate(s, LATE_FROM, hi)
@@ -158,7 +169,8 @@ with st.container(key="hero"):
         st.title("The Dallas Clearance Project", anchor=False, width="content")
         st.space("stretch")
         # The static website (python -m src.build_site) is served by this same app from src/static/.
-        st.link_button("Website version", "app/static/site/index.html", key="website")
+        st.link_button("Website version", "app/static/site/index.html", key="website",
+                       disabled=website_problem is not None, help=website_problem)
         # Open data, literally (slide 12 stretch): hand the visitor the exact CSV.
         st.download_button("Download series (CSV) →", s.to_csv(index=False), "dallas_series.csv",
                            "text/csv", key="download")
@@ -192,6 +204,9 @@ with st.container(key="filters", horizontal=True, vertical_alignment="center", g
                          label_visibility="hidden")
     st.markdown(f'<p class="filter-summary">Showing {years[0]}–{years[1]} · {len(view)} years</p>',
                 unsafe_allow_html=True, width="content")
+
+if website_problem:
+    st.warning(website_problem, icon=":material/link_off:")
 
 # ---- The big numbers: two follow the filter, two are the fixed then-vs-now comparison ----
 stats = [(f"{reported:,}", f"homicides reported in Dallas, {years[0]}–{years[1]}"),

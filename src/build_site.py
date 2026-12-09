@@ -16,9 +16,11 @@ import pandas as pd
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
-REPORTS = Path("reports")
-WEB = Path(__file__).parent / "web"
-OUT = Path("src/static/site")
+# Paths from this file, not from the folder Streamlit was started in.
+ROOT = Path(__file__).resolve().parents[1]
+REPORTS = ROOT / "reports"
+WEB = ROOT / "src" / "web"
+OUT = ROOT / "src" / "static" / "site"
 # From /app/static/site/ three levels up is the Streamlit app's root: the dashboard.
 DASHBOARD_URL = "../../../"
 
