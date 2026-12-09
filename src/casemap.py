@@ -11,14 +11,24 @@ w = w.dropna(subset=["lat", "lon"])
 print(f"dropped {before - len(w)} rows with no coordinates")
 
 # location is the middle of Dallas. zoom_start 11 fits the whole city.
-m = folium.Map(location=[32.78, -96.80], zoom_start=11, tiles="cartodbpositron")
+# Esri's free satellite imagery (no API key needed), with place names laid on top.
+m = folium.Map(
+    location=[32.78, -96.80], zoom_start=11,
+    tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attr="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+)
+folium.TileLayer(
+    tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    attr="Labels &copy; Esri", overlay=True, name="Labels",
+).add_to(m)
 
 for _, row in w.iterrows():           # one turn per case
     # orange if nobody was ever arrested, green if the case closed
     color = "orange" if row.disposition == "Open/No arrest" else "green"
     folium.CircleMarker(
         location=[row.lat, row.lon],  # where to put the dot
-        radius=3, color=color, fill=True, fill_opacity=0.6, weight=1,
+        # white outline so the dots stand out against the satellite photo
+        radius=4, color="white", fill=True, fill_color=color, fill_opacity=0.9, weight=1,
     ).add_to(m)                       # stick this dot on the map
 
 # A map with no key is not evidence, so the legend says what the colors mean.

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Sources and method · The Dallas Clearance Project{% endblock %}
+{% block hero %}
+<div class="page-head">
+  <p class="eyebrow-light">Sources and method</p>
+  <h1>Where every number comes from.</h1>
+  <p class="lede">Three public datasets, each used for one part of the site. Nothing here is estimated by hand: every figure is printed by a script you can rerun.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<section class="sources">
+  <article class="card source">
+    <div class="source-top">
+      <div class="source-title"><span class="num-tile">1</span><div><h3>UCR homicide and clearance data (UCR65_25)</h3><p>Murder Accountability Project, from FBI Uniform Crime Reporting</p></div></div>
+      <a href="https://www.murderdata.org">murderdata.org ↗</a>
+    </div>
+    <p class="used">Used in <span class="chip">Headline numbers</span><span class="chip">Findings</span><span class="chip">What-If</span></p>
+    <dl>
+      <div><dt>Coverage</dt><dd>Dallas, {{ y0 }}–{{ y1 }}. {{ y1 }} is a partial year.</dd></div>
+      <div><dt>What we take</dt><dd>Homicides reported and cleared per year: {{ "{:,}".format(reported) }} reported, {{ "{:,}".format(cleared) }} cleared.</dd></div>
+      <div><dt>Definition</dt><dd>Cleared = FBI definition: arrest or exceptional means.</dd></div>
+      <div><dt>Accessed</dt><dd>11 November 2026</dd></div>
+      <div><dt>Project file</dt><dd><code>reports/dallas_series.csv</code></dd></div>
+    </dl>
+  </article>
+
+  <article class="card source">
+    <div class="source-top">
+      <div class="source-title"><span class="num-tile">2</span><div><h3>Unsolved Homicide Database</h3><p>The Washington Post, 2018</p></div></div>
+      <a href="https://github.com/washingtonpost/data-homicides">github.com/washingtonpost ↗</a>
+    </div>
+    <p class="used">Used in <span class="chip">Map</span></p>
+    <dl>
+      <div><dt>Coverage</dt><dd>Dallas, 2007–2017: 1,567 homicides with location and case outcome.</dd></div>
+      <div><dt>What we take</dt><dd>Coordinates and disposition. Orange dots on the map are cases still open with no arrest.</dd></div>
+      <div><dt>Privacy</dt><dd>Victim names are dropped when the file is loaded. Aggregate analysis only.</dd></div>
+      <div><dt>License</dt><dd>CC BY-NC-SA 4.0</dd></div>
+      <div><dt>Project file</dt><dd><code>data/wapo_dallas.csv</code></dd></div>
+    </dl>
+  </article>
+
+  <article class="card source">
+    <div class="source-top">
+      <div class="source-title"><span class="num-tile">3</span><div><h3>Police Incidents (resource qv6i-rri7)</h3><p>City of Dallas OpenData</p></div></div>
+      <a href="https://www.dallasopendata.com/resource/qv6i-rri7.json">dallasopendata.com ↗</a>
+    </div>
+    <p class="used">Used in <span class="chip">Model</span></p>
+    <dl>
+      <div><dt>Coverage</dt><dd>June 2014 to present: 1,118 murders after dropping 15 with no coordinates.</dd></div>
+      <div><dt>Definition</dt><dd>Murder = <code>offincident</code> contains MURDER or equals HOMICIDE. Unsolved = status is Open or Suspended.</dd></div>
+      <div><dt>What we take</dt><dd>Service year, month, premise type, police division, latitude and longitude.</dd></div>
+      <div><dt>Fetched</dt><dd>11 November 2026</dd></div>
+      <div><dt>Project file</dt><dd><code>data/case.db</code></dd></div>
+    </dl>
+  </article>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <p class="eyebrow">Read before you quote</p>
+    <h2>What the data can and cannot say.</h2>
+  </div>
+  <div class="features">
+    <div><h3>2017 does not add up</h3><p>Clearance jumps 30 points in 2017 and falls 40 in 2018. That is consistent with a reporting change, not a policing change, so we flag it instead of reading it as progress.</p></div>
+    <div><h3>Three sources, three time spans</h3><p>The series runs {{ y0 }}–{{ y1 }}, the map 2007–2017 and the model 2014 onward. Numbers from different sources are not directly comparable.</p></div>
+    <div><h3>The model barely predicts</h3><p>Best test accuracy is 0.550 against a 0.514 baseline. Weapon and victim–offender relationship, which matter most, are not in the data.</p></div>
+    <div><h3>What-If is a model, not a promise</h3><p>It treats clearance as a dial with nothing else changing. It describes outcomes, not anyone's effort.</p></div>
+  </div>
+</section>
+
+<section class="row section-last">
+  <div class="card card-dark grow-3">
+    <h2>Rebuild it yourself</h2>
+    <p class="sub">From a fresh clone, after <code>pip install -r requirements.txt</code>:</p>
+<pre>python -m src.get_data      # MAP + Washington Post files
+python -m src.series        # writes reports/dallas_series.csv
+python -m src.fetch_city    # Dallas OpenData (DALLAS_APP_TOKEN in .env)
+python -m src.queries
+python -m src.predict       # model scores in reports/model_notes.md
+python -m src.build_site    # this website, in site/</pre>
+  </div>
+  <div class="card grow-2">
+    <h2>Photo</h2>
+    <p class="sub">Dallas night skyline by Carol M. Highsmith, Library of Congress, Carol M. Highsmith Archive. Public domain, via Wikimedia Commons.</p>
+    <a href="https://commons.wikimedia.org/wiki/File:Dallas_night_skyline.jpg">View on Wikimedia Commons ↗</a>
+  </div>
+</section>
+{% endblock %}

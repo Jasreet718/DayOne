@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}The Dallas Clearance Project{% endblock %}</title>
+<meta name="description" content="Sixty years of FBI data on Dallas homicides: how many were cleared, where cases went unsolved, and what it would take to close the gap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top">
+<div class="band" aria-hidden="true">
+  <img src="assets/dallas-night.jpg" alt="">
+</div>
+<div class="wrap">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="index.html">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21V14h3v-3h3v6h2V6h3v4h2v-2l2-3 2 3v13z" fill="currentColor"/></svg>
+      Dallas Clearance Project
+    </a>
+    <div class="nav-links">
+      <a href="index.html#findings">Findings</a>
+      <a href="index.html#map">Map</a>
+      <a href="index.html#what-if">What-If</a>
+      <a href="index.html#model">Model</a>
+      <a href="sources.html"{% if page == 'sources.html' %} aria-current="page"{% endif %}>Sources</a>
+    </div>
+    <a class="pill pill-glass" href="dallas_series.csv" download>Download series (CSV) →</a>
+  </nav>
+  {% block hero %}{% endblock %}
+</div>
+</header>
+<main class="wrap">
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <p class="footer-title">Dallas Clearance Project</p>
+      <p>Sources: FBI UCR via Murder Accountability Project · Washington Post Unsolved Homicide Database · City of Dallas OpenData. Aggregate analysis only. Cleared = FBI definition: arrest or exceptional means. {{ y1 }} is a partial year.</p>
+    </div>
+    <div>
+      <p>Skyline photo: Carol M. Highsmith, Library of Congress (public domain).</p>
+      {% if page == 'sources.html' %}<a href="index.html">← Back to the findings</a>{% else %}<a href="sources.html">All sources and methods →</a>{% endif %}
+    </div>
+  </div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>
