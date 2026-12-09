@@ -17,7 +17,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from src.clearance import change_pts, load_series, pooled_rate, swings, whatif_extra, window
+from src.clearance import (change_pts, load_series, pooled_rate, swings, unemployment_line,
+                           unemployment_years, whatif_extra, window)
 from src.build_site import build as build_website
 from src.casemap import build_map, WAPO, CITY   # week 10's map builder, imported not copied
 
@@ -143,6 +144,34 @@ CAVEATS = [
      "and victim–offender relationship, which matter most, are not in the data."),
     ("What-If is a model, not a promise", "It treats clearance as a dial with nothing else "
      "changing. It describes outcomes, not anyone's effort."),
+]
+
+# The libraries behind every number, grouped by job. Each line says what the library did in THIS
+# project (checked against the imports in src/). Shown on the Sources & Method tab.
+LIBRARIES = [
+    ("Getting and cleaning the data", [
+        ("requests", "Downloads the raw files (MAP's FBI archive, the Washington Post file) and "
+                     "pages through the City of Dallas OpenData API."),
+        ("pandas", "Loads MAP's 186,519 rows, keeps only Dallas PD (agency code TXDPD00), adds up "
+                   "reported and cleared murders per year, and drops victim names on load."),
+        ("sqlite3", "Banks the city's murder incidents in data/case.db, with rows that fail checks "
+                    "kept in a separate quarantine table instead of deleted."),
+        ("csv, re, datetime", "Plain-Python cleaning from weeks 2–7: reading files, regex for case "
+                              "IDs, beats, dates and phone numbers, and date checks."),
+    ]),
+    ("Analysis", [
+        ("statsmodels", "The week 12 regression of clearance on DFW unemployment (OLS)."),
+        ("scikit-learn", "The week 13 models: 75/25 train/test split, logistic regression, "
+                         "decision tree and neural network."),
+        ("pytest", "Tests that check the dashboard's numbers against hand-worked values."),
+    ]),
+    ("Charts, map and site", [
+        ("matplotlib", "The week 10 clearance trend chart."),
+        ("folium", "The map of Dallas, one dot per homicide."),
+        ("altair", "Every chart in this dashboard."),
+        ("Streamlit", "This dashboard."),
+        ("Jinja2", "Builds the plain-HTML website version from templates."),
+    ]),
 ]
 
 
@@ -347,6 +376,41 @@ with tab_whatif:
                 tooltip=["year", alt.Tooltip("extra", title="additional cases", format=".0f")])
             st.altair_chart(styled(extra_bars, 260), width="stretch")
 
+    # ---- The What-If with outside data: DFW unemployment from FRED (week 12's factor). ----
+    section_head("What-If, with outside data", "What if DFW unemployment had been different?",
+                 "Outside the crime data: the Dallas–Fort Worth unemployment rate from FRED "
+                 "(Federal Reserve Bank of St. Louis), 1990–2025. Move the dial to see the clearance "
+                 "rate our week 12 regression would expect.")
+    um = unemployment_years(s)
+    a, b = unemployment_line(um)
+    left, right = st.columns([1, 2])
+    with left:
+        with st.container(border=True, height="stretch"):
+            u = st.slider("DFW unemployment rate %", 3.0, 9.0, 5.0, 0.1)
+            expected = a + b * u
+            st.metric("Clearance the model expects", f"{expected:.1f}%",
+                      f"{expected - (a + b * um.unemployment.mean()):+.1f} pts vs an average year",
+                      delta_color="off")
+            st.caption(f"Weak and not significant: p = 0.10, R² = 0.08, n = {len(um)} years. "
+                       "Unemployment is not detectably associated with clearance, so moving the "
+                       "dial barely moves the answer. That is the finding. Association only, "
+                       "not cause; 2025 is a partial year.")
+    with right:
+        with st.container(border=True, height="stretch"):
+            panel_title("Each year: unemployment vs clearance",
+                        "One dot per year, 1990–2025 · line = week 12 regression · amber = your dial")
+            dots = alt.Chart(um).mark_circle(size=70, color=INDIGO, opacity=0.7).encode(
+                x=alt.X("unemployment:Q", title="DFW unemployment (%)", scale=alt.Scale(domain=[2.5, 9])),
+                y=alt.Y("clearance_pct:Q", title="Clearance (%)", scale=alt.Scale(domain=[0, 100])),
+                tooltip=["year", alt.Tooltip("unemployment", title="unemployment %"),
+                         alt.Tooltip("clearance_pct", title="clearance %", format=".1f")])
+            fit = alt.Chart(pd.DataFrame({"unemployment": [3.0, 9.0]}).assign(
+                clearance_pct=lambda d: a + b * d.unemployment)).mark_line(
+                color=SOFT, strokeDash=[6, 4]).encode(x="unemployment:Q", y="clearance_pct:Q")
+            pick = alt.Chart(pd.DataFrame({"unemployment": [u], "clearance_pct": [expected]})).mark_point(
+                size=220, color=AMBER, filled=True, opacity=1).encode(x="unemployment:Q", y="clearance_pct:Q")
+            st.altair_chart(styled(dots + fit + pick, 300), width="stretch")
+
 with tab_model:
     section_head("Model", "Can a model tell which cases go unsolved? Barely.",
                  "Trained on City of Dallas OpenData murders from 2014 on, using year, month, place "
@@ -384,6 +448,17 @@ with tab_sources:
             f'</div></div><a href="{src["url"]}" target="_blank">{src["link"]} ↗</a></div>'
             f'<p class="used">Used in {chips}</p><dl>{details}</dl></article>',
             unsafe_allow_html=True)
+
+    section_head("Libraries", "The Python libraries we used, and what each one did.",
+                 "Exact versions are pinned in requirements.txt, so the same code gives the same "
+                 "numbers on any machine.")
+    cols = st.columns(len(LIBRARIES), gap="medium")
+    for col, (group, items) in zip(cols, LIBRARIES):
+        with col:
+            with st.container(border=True, height="stretch"):
+                st.markdown(f"#### {group}")
+                for name, what in items:
+                    st.markdown(f"**`{name}`** {what}")
 
     section_head("Read before you quote", "What the data can and cannot say.", "")
     st.markdown('<div class="features">' + "".join(

@@ -39,3 +39,11 @@ def test_whatif_never_negative_and_matches_the_dashboard(s):
     extra = whatif_extra(s, 62)
     assert (extra >= 0).all()
     assert round(extra.sum()) == 274
+
+
+def test_unemployment_line_matches_week12(s):
+    from src.clearance import unemployment_line, unemployment_years
+    m = unemployment_years(s)
+    assert len(m) == 36 and m.year.min() == 1990          # FRED starts in 1990
+    a, b = unemployment_line(m)
+    assert b == pytest.approx(1.973, abs=0.001)            # factor_writeup.md's coef

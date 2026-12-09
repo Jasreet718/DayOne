@@ -3,6 +3,7 @@
 # weeks did not produce, the fix goes in src/ and reports/, not in app.py."
 # Every function takes week 9's series (reports/dallas_series.csv) and returns numbers.
 
+import numpy as np
 import pandas as pd
 
 
@@ -45,3 +46,16 @@ def whatif_extra(view: pd.DataFrame, rate_pct: float) -> pd.Series:
     """Cases that WOULD have been cleared at rate_pct, minus those that were, per year.
     .clip(lower=0) so years that beat the dial don't cancel out years that fell short."""
     return (view.reported * rate_pct / 100 - view.cleared).clip(lower=0)
+
+
+def unemployment_years(s: pd.DataFrame, path: str = "reports/fred_unemployment.csv") -> pd.DataFrame:
+    """Week 12's outside data: DFW unemployment (FRED series LAUMT481910000000003A), one row
+    per year, joined to the clearance series. FRED starts in 1990, so this is 1990 onward."""
+    return s.merge(pd.read_csv(path), on="year", how="inner")
+
+
+def unemployment_line(m: pd.DataFrame) -> tuple[float, float]:
+    """The week 12 regression line, clearance_pct = a + b * unemployment.
+    Same numbers as src/factor.py's OLS (b = 1.973 on 1990-2025)."""
+    b, a = np.polyfit(m.unemployment, m.clearance_pct, 1)
+    return a, b
