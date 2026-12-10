@@ -17,8 +17,9 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from src.clearance import (change_pts, load_series, pooled_rate, swings, unemployment_line,
-                           unemployment_years, whatif_extra, window)
+from src.clearance import (GAP_PTS, SWING_PTS, audit_register, change_pts, city_vs_fbi,
+                           load_series, pooled_rate, swings, unemployment_line, unemployment_years,
+                           whatif_extra, window)
 from src.build_site import build as build_website
 from src.casemap import build_map, WAPO, CITY   # week 10's map builder, imported not copied
 
@@ -263,8 +264,8 @@ st.markdown('<div class="stats">' + "".join(
     unsafe_allow_html=True)
 
 # st.tabs makes the four tabs the slides ask for, plus the Methodology stretch tab.
-tab_series, tab_map, tab_whatif, tab_model, tab_sources = st.tabs(
-    ["Series", "Map", "What-If", "Model", "Sources & Method"])
+tab_series, tab_audit, tab_map, tab_whatif, tab_model, tab_sources = st.tabs(
+    ["Series", "Audit & Data Gaps", "Map", "What-If", "Model", "Sources & Method"])
 
 with tab_series:
     section_head("Findings", "A sixty-year slide, with one year that does not add up.",
@@ -317,6 +318,85 @@ with tab_series:
             color=alt.Color("count:N", scale=alt.Scale(domain=["reported", "cleared"],
                                                         range=[REPORTED, INDIGO])))
         st.altair_chart(styled(reported_area + cleared_area + legend), width="stretch")
+
+with tab_audit:
+    # The two class deliverables this tab ships: the suspicious-year register (audit every year,
+    # not one) and the reporting-gap audit (the city's own feed vs what went to the FBI).
+    # All the arithmetic is in src/clearance.py and tested in tests/test_clearance.py.
+    gap = city_vs_fbi(s, load_points())
+    reg = audit_register(s, gap)
+    flagged = reg[reg["findings"].map(len) > 0]
+
+    section_head("Audit", "Every year, checked the same way.",
+                 f"All {len(reg)} years, {lo}–{hi}, go through the same checks: a solve rate over 100% "
+                 f"(impossible), a swing of {SWING_PTS}+ points from the year before, a one-year spike "
+                 f"that snaps back, the FBI and the city's own data {GAP_PTS}+ points apart, and "
+                 "published corrections. A flag means \"check this year\", not \"this year is wrong\".")
+    a1, a2, a3 = st.columns(3)
+    a1.metric("Years checked", f"{len(reg)}", border=True)
+    a2.metric("Years flagged", f"{len(flagged)}", border=True)
+    a3.metric("Rates over 100%", f"{int((reg.clearance_pct > 100).sum())}", border=True)
+    with st.container(border=True):
+        panel_title("Flagged years", "What each check found · this table ignores the year filter")
+        rows = "".join(
+            f'<tr><td>{int(r.year)}</td><td class="num">{r.clearance_pct:.1f}%</td>'
+            f'<td style="padding-left:28px">{"<br>".join(r.findings)}</td></tr>' for r in flagged.itertuples())
+        st.markdown('<table class="table"><thead><tr><th>Year</th><th class="num">FBI solve rate</th>'
+                    f'<th style="padding-left:28px">Finding</th></tr></thead><tbody>{rows}</tbody></table>', unsafe_allow_html=True)
+        with st.expander(f"Show all {len(reg)} years"):
+            st.dataframe(reg.assign(findings=reg["findings"].map(lambda f: "; ".join(f) or "No flags"))
+                         [["year", "reported", "cleared", "clearance_pct", "change", "findings"]],
+                         hide_index=True, width="stretch",
+                         column_config={"clearance_pct": st.column_config.NumberColumn("solve rate %", format="%.1f"),
+                                        "change": st.column_config.NumberColumn("change (pts)", format="%+.1f")})
+
+    section_head("Data gaps", "The FBI numbers and the city's own data disagree.",
+                 f"For {int(gap.year.min())}–{int(gap.year.max())}, the years both cover, we lined up what "
+                 "Dallas reported to the FBI against the City of Dallas OpenData incident feed. They "
+                 "differ every year. We document the gap; we do not pick a winner.")
+    worst = gap.loc[gap.rate_gap_pts.abs().idxmax()]
+    g1, g2, g3 = st.columns(3)
+    g1.metric("Murders reported to the FBI", f"{int(gap.fbi_murders.sum()):,}", border=True)
+    g2.metric("Murders in the city's public feed", f"{int(gap.city_murders.sum()):,}",
+              f"{gap.city_murders.sum() / gap.fbi_murders.sum() - 1:.0%}", delta_color="off", border=True)
+    g3.metric(f"Biggest solve-rate gap ({int(worst.year)})", f"{worst.rate_gap_pts:+.1f} pts",
+              f"FBI {worst.fbi_rate_pct:.0f}% vs city {worst.city_rate_pct:.0f}%", delta_color="off", border=True)
+    left, right = st.columns([3, 2])
+    with left:
+        with st.container(border=True, height="stretch"):
+            panel_title("Solve rate: FBI vs the city's own feed", "Share of murders cleared, 0–100%")
+            long = gap.melt("year", ["fbi_rate_pct", "city_rate_pct"], var_name="source", value_name="pct")
+            long["source"] = long.source.map({"fbi_rate_pct": "Reported to FBI",
+                                              "city_rate_pct": "City OpenData feed"})
+            lines = alt.Chart(long).mark_line(point=True, strokeWidth=2.5).encode(
+                x=alt.X("year:O", title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("pct:Q", title="Solved (%)", scale=alt.Scale(domain=[0, 100])),
+                color=alt.Color("source:N", scale=alt.Scale(
+                    domain=["Reported to FBI", "City OpenData feed"], range=[INDIGO, AMBER])),
+                tooltip=["year", "source", alt.Tooltip("pct", title="solved %", format=".1f")])
+            st.altair_chart(styled(lines, 300), width="stretch")
+    with right:
+        with st.container(border=True, height="stretch"):
+            panel_title("Year by year", "Murders counted and share solved, by source")
+            rows = "".join(
+                f'<tr><td>{int(r.year)}</td><td class="num">{int(r.fbi_murders)}</td>'
+                f'<td class="num">{int(r.city_murders)}</td><td class="num">{r.fbi_rate_pct:.0f}%</td>'
+                f'<td class="num">{r.city_rate_pct:.0f}%</td></tr>' for r in gap.itertuples())
+            st.markdown('<table class="table"><thead><tr><th>Year</th><th class="num">FBI murders</th>'
+                        '<th class="num">City murders</th><th class="num">FBI solved</th>'
+                        f'<th class="num">City solved</th></tr></thead><tbody>{rows}</tbody></table>',
+                        unsafe_allow_html=True)
+    st.markdown('<div class="features">' + "".join(f"<div><h3>{h}</h3><p>{b}</p></div>" for h, b in [
+        ("Different clock", "The FBI counts a clearance in the year a case is solved, old cases "
+         "included. The city feed ties each murder to the year it happened and shows its status today. "
+         "A batch of old cases cleared in one year lifts only the FBI rate, which fits 2017."),
+        ("Different labels", "We counted incidents labelled MURDER or HOMICIDE. Killings filed under "
+         "other offense names would be missing from the city column."),
+        ("Missing pieces", "15 city murders had no location and are not counted. The feed starts in "
+         "June 2014, so 2014 is partial; 2025 is partial in both sources."),
+        ("What it means", "Neither column is the true one. Until Dallas publishes both counts on the "
+         "same definition, any single clearance rate for the city should be quoted with its source."),
+    ]) + "</div>", unsafe_allow_html=True)
 
 with tab_map:
     section_head("Map", "Where cases went unsolved.",
@@ -391,10 +471,10 @@ with tab_whatif:
             st.metric("Clearance the model expects", f"{expected:.1f}%",
                       f"{expected - (a + b * um.unemployment.mean()):+.1f} pts vs an average year",
                       delta_color="off")
-            st.caption(f"Weak and not significant: p = 0.10, R² = 0.08, n = {len(um)} years. "
-                       "Unemployment is not detectably associated with clearance, so moving the "
-                       "dial barely moves the answer. That is the finding. Association only, "
-                       "not cause; 2025 is a partial year.")
+            st.caption(f"Not significant: p = 0.10, R² = 0.08, n = {len(um)} years. The line tilts "
+                       "slightly up, the opposite of our prediction, but the years scatter widely "
+                       "around it, so read it as no detectable association, not a forecast. "
+                       "Association only, not cause; 2025 is a partial year.")
     with right:
         with st.container(border=True, height="stretch"):
             panel_title("Each year: unemployment vs clearance",
