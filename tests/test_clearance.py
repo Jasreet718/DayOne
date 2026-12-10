@@ -47,3 +47,22 @@ def test_unemployment_line_matches_week12(s):
     assert len(m) == 36 and m.year.min() == 1990          # FRED starts in 1990
     a, b = unemployment_line(m)
     assert b == pytest.approx(1.973, abs=0.001)            # factor_writeup.md's coef
+
+
+def test_city_vs_fbi_gap(s):
+    from src.clearance import city_vs_fbi
+    gap = city_vs_fbi(s, pd.read_csv("reports/map_points.csv")).set_index("year")
+    assert gap.index.min() == 2014                       # the city feed starts in June 2014
+    assert gap.loc[2017, "fbi_rate_pct"] == pytest.approx(79.6, abs=0.05)
+    assert gap.loc[2017, "city_rate_pct"] == pytest.approx(53.6, abs=0.05)
+    assert (gap.fbi_murders > gap.city_murders).all()    # the feed holds fewer every year
+
+
+def test_audit_register_checks_every_year(s):
+    from src.clearance import audit_register, city_vs_fbi
+    reg = audit_register(s, city_vs_fbi(s, pd.read_csv("reports/map_points.csv"))).set_index("year")
+    assert len(reg) == 61                                # every year, 1965-2025
+    assert any("One-year spike" in f for f in reg.loc[2017, "findings"])
+    assert any("city's own data" in f for f in reg.loc[2017, "findings"])
+    assert any("One-year spike" in f for f in reg.loc[1974, "findings"])
+    assert reg.loc[1990, "findings"] == []                  # a quiet year stays unflagged
